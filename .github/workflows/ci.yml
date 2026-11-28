@@ -2,10 +2,10 @@
 # they fail.
 #
 # Netlify's build command already gates publishing — `npm run build && npm test`
-# there means a failure publishes nothing. What Netlify does NOT do on this plan
-# is notify anybody: deploy-triggered email is Pro-only, and GitHub commit
-# statuses don't generate email. So a failed build is silent, and silence looks
-# exactly like a site that didn't need to change.
+# in Claude/Interactivism/netlify.toml means a failure publishes nothing. What
+# Netlify does NOT do on this plan is notify anybody: deploy-triggered email is
+# Pro-only, and GitHub commit statuses don't generate email. So a failed build
+# is silent, and silence looks exactly like a site that didn't need to change.
 #
 # GitHub emails you when a workflow you triggered fails. That is the whole point
 # of this file. It is an alarm bell, not a gate.
@@ -14,13 +14,22 @@
 # `main` without touching your machine, so a content edit can break the build
 # with nobody watching a terminal. This workflow runs on that push too.
 #
-# Keep it in step with netlify.toml. If the build command there changes, change
-# the steps here, or the alarm starts testing something the deploy doesn't do.
+# WHY THIS FILE IS AT THE REPOSITORY ROOT AND THE SITE IS NOT:
+# this repo's root is the home directory; the site lives in Claude/Interactivism.
+# GitHub only reads workflows from `.github/workflows/` at the root, so a copy
+# placed next to the site is never run — it 404s with "not found on the default
+# branch", which is easy to mistake for a syntax error. Hence `defaults.run.
+# working-directory` below, rather than moving this file somewhere tidier.
+#
+# Keep the steps in step with netlify.toml. If the build command there changes,
+# change this, or the alarm starts testing something the deploy doesn't do.
 name: CI
 
 on:
   push:
     branches: [main]
+    # Only the site's own files can break the site's build.
+    paths: ['Claude/Interactivism/**']
   workflow_dispatch:
 
 permissions:
@@ -30,6 +39,10 @@ concurrency:
   # Rapid Keystatic saves can queue several pushes; only the newest matters.
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: Claude/Interactivism
 
 jobs:
   build-and-test:
@@ -43,6 +56,9 @@ jobs:
           # job can pass on a build Netlify would fail, or the reverse.
           node-version: '20'
           cache: npm
+          # `defaults.run.working-directory` does not apply to action inputs,
+          # so this path is from the repo root.
+          cache-dependency-path: Claude/Interactivism/package-lock.json
 
       - run: npm ci
 
